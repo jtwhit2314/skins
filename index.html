@@ -29,6 +29,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:4px 3px;t
 <script>
 var KEY='skins_v1',S={players:['Me','Player 2','Player 3','Player 4'],scores:[],hole:0,setup:true};
 try{var r=localStorage.getItem(KEY);if(r){S=JSON.parse(r)}}catch(e){}
+if(S.start==null)S.start=2;if(S.inc==null)S.inc=2;
 function blank(){S.scores=[];for(var h=0;h<18;h++){S.scores.push(S.players.map(function(){return null}))}}
 if(!S.scores.length)blank();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -38,7 +39,7 @@ function cls(v){return v>0?'up':v<0?'dn':''}
 function calc(){
   var n=S.players.length,tot=S.players.map(function(){return 0}),res=[],carry=0,stop=false;
   for(var h=0;h<18;h++){
-    var v=2*(h+1),sc=S.scores[h],done=sc.every(function(x){return x!=null});
+    var v=S.start+S.inc*h,sc=S.scores[h],done=sc.every(function(x){return x!=null});
     if(stop||!done){stop=true;res.push({pot:v+carry,win:null,done:false});continue}
     var pot=v+carry,min=Math.min.apply(null,sc),w=[];
     sc.forEach(function(x,i){if(x===min)w.push(i)});
@@ -53,14 +54,15 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp
 function render(){
   var a=document.getElementById('app');
   if(S.setup){
-    var h='<h1>⛳ Skins Setup</h1><div class="card"><div class="mut" style="margin-bottom:8px">Players (2–6). $2 on hole 1 up to $36 on hole 18; ties carry over.</div>';
+    var h='<h1>⛳ Skins Setup</h1><div class="card"><div class="mut" style="margin-bottom:8px">Players (2–6). Ties carry the skin to the next hole.</div>';
     S.players.forEach(function(p,i){h+='<input value="'+esc(p)+'" oninput="S.players['+i+']=this.value" aria-label="Player '+(i+1)+'">'});
     h+='<div style="display:flex;gap:8px"><button onclick="addP()">+ Player</button><button onclick="delP()">− Player</button></div></div>';
+    h+='<div class="card"><div class="mut" style="margin-bottom:4px">Hole 1 value ($)</div><input type="number" inputmode="decimal" min="0" value="'+S.start+'" oninput="S.start=Math.max(0,+this.value||0);pv()"><div class="mut" style="margin-bottom:4px">Increase each hole ($)</div><input type="number" inputmode="decimal" min="0" value="'+S.inc+'" oninput="S.inc=Math.max(0,+this.value||0);pv()"><div class="mut" id="pv"></div></div>';
     h+='<button class="pri" style="width:100%" onclick="start()">Start / Continue Round</button>';
     h+='<button style="width:100%;margin-top:10px" onclick="newRound()">New Round (clear scores)</button>';
-    a.innerHTML=h;return;
+    a.innerHTML=h;pv();return;
   }
-  var c=calc(),hh=S.hole,v=2*(hh+1),r=c.res[hh];
+  var c=calc(),hh=S.hole,v=S.start+S.inc*hh,r=c.res[hh];
   var h='<div class="card tot">';
   S.players.forEach(function(p,i){h+='<div><span>'+esc(p)+'</span><b class="'+cls(c.tot[i])+'">'+money(c.tot[i])+'</b></div>'});
   h+='</div><div class="card"><div class="nav"><button onclick="go(-1)">‹</button><div style="text-align:center"><b style="font-size:20px">Hole '+(hh+1)+'</b><div class="mut">Hole value $'+v+'</div></div><button onclick="go(1)">›</button></div>';
@@ -87,6 +89,7 @@ function render(){
   h+='<button style="width:100%" onclick="S.setup=true;save();render()">Players / New Round</button>';
   a.innerHTML=h;
 }
+function pv(){var e=document.getElementById('pv');if(e)e.textContent='Hole 1: $'+S.start+'  →  Hole 18: $'+(S.start+S.inc*17)}
 function adj(i,d){var s=S.scores[S.hole][i];s=s==null?4:Math.max(1,s+d);S.scores[S.hole][i]=s;save();render()}
 function clr(){S.scores[S.hole]=S.players.map(function(){return null});save();render()}
 function go(d){S.hole=Math.min(17,Math.max(0,S.hole+d));save();render();window.scrollTo(0,0)}
