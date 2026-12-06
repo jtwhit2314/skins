@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skins Scorecard</title>
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--tx:#1b2a1f;--mut:#6b7a6f;--ac:#2e7d32;--up:#1b8a3a;--dn:#c62828;--bd:#d9e0d8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a14;--card:#1c271f;--tx:#e8f0ea;--mut:#92a496;--ac:#66bb6a;--up:#5fd37f;--dn:#ff7b72;--bd:#2c3b2f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121a14;--card:#1c271f;--tx:#e8f0ea;--mut:#92a496;--ac:#66bb6a;--up:#5fd37f;--dn:#ff7b72;--bd:#2c3b2f;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px -apple-system,system-ui,sans-serif;max-width:480px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
+h1{font-size:20px;margin:4px 0 10px}.mut{color:var(--mut);font-size:13px}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:10px 14px}
+button.pri{background:var(--ac);color:#fff;border:0;font-weight:600}
+input,select{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);margin-bottom:8px}
+.tot{display:flex;gap:6px}.tot div{flex:1;text-align:center;padding:6px 2px;border-radius:10px;background:var(--bg)}
+.tot b{display:block;font-size:18px}.tot span{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.nav button{width:56px;font-size:20px}
+.pot{text-align:center}.pot big{display:block;font-size:34px;font-weight:700;color:var(--ac)}
+.row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bd)}.row:first-of-type{border-top:0}
+.row .n{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.row button{width:48px;height:48px;font-size:24px;padding:0}.row .s{width:40px;text-align:center;font-size:26px;font-weight:700}
+.row.w{background:rgba(46,125,50,.15);border-radius:10px;padding-left:6px}
+.res{text-align:center;margin-top:8px;font-weight:600;min-height:22px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:4px 3px;text-align:center;border-bottom:1px solid var(--bd)}td.w{background:rgba(46,125,50,.25);font-weight:700}
+.wrap{overflow-x:auto}
+</style></head><body>
+<div id="app"></div>
+<script>
+var KEY='skins_v1',S={players:['Me','Player 2','Player 3','Player 4'],scores:[],hole:0,setup:true};
+try{var r=localStorage.getItem(KEY);if(r){S=JSON.parse(r)}}catch(e){}
+function blank(){S.scores=[];for(var h=0;h<18;h++){S.scores.push(S.players.map(function(){return null}))}}
+if(!S.scores.length)blank();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function money(v){return (v<0?'-$':'+$')+Math.abs(v)}
+function cls(v){return v>0?'up':v<0?'dn':''}
+// Core skins logic: hole h (0-based) is worth 2*(h+1); ties carry the value forward.
+function calc(){
+  var n=S.players.length,tot=S.players.map(function(){return 0}),res=[],carry=0,stop=false;
+  for(var h=0;h<18;h++){
+    var v=2*(h+1),sc=S.scores[h],done=sc.every(function(x){return x!=null});
+    if(stop||!done){stop=true;res.push({pot:v+carry,win:null,done:false});continue}
+    var pot=v+carry,min=Math.min.apply(null,sc),w=[];
+    sc.forEach(function(x,i){if(x===min)w.push(i)});
+    if(w.length===1){
+      tot=tot.map(function(t,i){return i===w[0]?t+pot*(n-1):t-pot});
+      res.push({pot:pot,win:w[0],done:true});carry=0;
+    }else{res.push({pot:pot,win:null,done:true,tie:true});carry=pot}
+  }
+  return {tot:tot,res:res,carry:carry};
+}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function render(){
+  var a=document.getElementById('app');
+  if(S.setup){
+    var h='<h1>⛳ Skins Setup</h1><div class="card"><div class="mut" style="margin-bottom:8px">Players (2–6). $2 on hole 1 up to $36 on hole 18; ties carry over.</div>';
+    S.players.forEach(function(p,i){h+='<input value="'+esc(p)+'" oninput="S.players['+i+']=this.value" aria-label="Player '+(i+1)+'">'});
+    h+='<div style="display:flex;gap:8px"><button onclick="addP()">+ Player</button><button onclick="delP()">− Player</button></div></div>';
+    h+='<button class="pri" style="width:100%" onclick="start()">Start / Continue Round</button>';
+    h+='<button style="width:100%;margin-top:10px" onclick="newRound()">New Round (clear scores)</button>';
+    a.innerHTML=h;return;
+  }
+  var c=calc(),hh=S.hole,v=2*(hh+1),r=c.res[hh];
+  var h='<div class="card tot">';
+  S.players.forEach(function(p,i){h+='<div><span>'+esc(p)+'</span><b class="'+cls(c.tot[i])+'">'+money(c.tot[i])+'</b></div>'});
+  h+='</div><div class="card"><div class="nav"><button onclick="go(-1)">‹</button><div style="text-align:center"><b style="font-size:20px">Hole '+(hh+1)+'</b><div class="mut">Hole value $'+v+'</div></div><button onclick="go(1)">›</button></div>';
+  h+='<div class="pot"><span class="mut">Skin worth (per player)</span><big>$'+r.pot+'</big>';
+  if(r.pot>v)h+='<span class="mut">includes $'+(r.pot-v)+' carried over</span>';
+  h+='</div></div><div class="card">';
+  S.players.forEach(function(p,i){
+    var s=S.scores[hh][i],win=r.done&&r.win===i;
+    h+='<div class="row'+(win?' w':'')+'"><div class="n">'+esc(p)+'</div><button onclick="adj('+i+',-1)">−</button><div class="s">'+(s==null?'–':s)+'</div><button onclick="adj('+i+',1)">+</button></div>';
+  });
+  var msg='';
+  if(r.done)msg=r.win!=null?'🏆 '+esc(S.players[r.win])+' wins $'+r.pot+' from each player':'🤝 Tied — $'+r.pot+' carries to hole '+(hh+2);
+  if(r.done&&hh===17&&r.win==null)msg='🤝 Tied on 18 — $'+r.pot+' unclaimed';
+  h+='<div class="res">'+msg+'</div><div style="text-align:center;margin-top:6px"><button onclick="clr()">Clear this hole</button></div></div>';
+  h+='<div class="card wrap"><table><tr><th></th>';
+  for(var k=0;k<18;k++)h+='<th>'+(k+1)+'</th>';
+  h+='</tr>';
+  S.players.forEach(function(p,i){
+    h+='<tr><td style="text-align:left">'+esc(p).slice(0,6)+'</td>';
+    for(var k=0;k<18;k++){var x=S.scores[k][i];h+='<td class="'+(c.res[k].done&&c.res[k].win===i?'w':'')+'">'+(x==null?'':x)+'</td>'}
+    h+='</tr>';
+  });
+  h+='</table><div class="mut" style="margin-top:6px">Green = skin won. Lowest gross score wins outright; money counts once everyone has a score for the hole.</div></div>';
+  h+='<button style="width:100%" onclick="S.setup=true;save();render()">Players / New Round</button>';
+  a.innerHTML=h;
+}
+function adj(i,d){var s=S.scores[S.hole][i];s=s==null?4:Math.max(1,s+d);S.scores[S.hole][i]=s;save();render()}
+function clr(){S.scores[S.hole]=S.players.map(function(){return null});save();render()}
+function go(d){S.hole=Math.min(17,Math.max(0,S.hole+d));save();render();window.scrollTo(0,0)}
+function addP(){if(S.players.length<6){S.players.push('Player '+(S.players.length+1));render()}}
+function delP(){if(S.players.length>2){S.players.pop();render()}}
+function fit(){S.scores=S.scores.map(function(row){var r=row.slice(0,S.players.length);while(r.length<S.players.length)r.push(null);return r})}
+function start(){fit();S.setup=false;save();render()}
+function newRound(){blank();S.hole=0;S.setup=false;save();render()}
+render();
+</script></body></html>
